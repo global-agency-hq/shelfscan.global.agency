@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#f6f3ed" />
+    <meta
+      name="description"
+      content="Scan ISBN barcodes, organize books by location, and export your inventory to CSV or Google Sheets."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Shelfscan — Book inventory" />
+    <meta property="og:description" content="Know exactly where every book lives." />
+    <meta property="og:image" content="./og.png" />
+    <meta property="og:image:width" content="1733" />
+    <meta property="og:image:height" content="875" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Shelfscan — Book inventory" />
+    <meta name="twitter:description" content="Know exactly where every book lives." />
+    <meta name="twitter:image" content="./og.png" />
+    <title>Shelfscan — Book inventory</title>
+    <link rel="preconnect" href="https://openlibrary.org" />
+    <link rel="preconnect" href="https://www.googleapis.com" />
+    <link rel="stylesheet" href="./styles.css" />
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
+    <script src="./app.js" type="module"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="#" aria-label="Shelfscan home">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>Shelfscan</span>
+      </a>
+      <div class="header-actions">
+        <span class="saved-state" id="savedState">
+          <span class="saved-dot" aria-hidden="true"></span>
+          <span data-i18n="savedLocally">Saved locally</span>
+        </span>
+        <label class="language-picker">
+          <span class="sr-only" data-i18n="languageLabel">Language</span>
+          <select id="languageSelect" aria-label="Language">
+            <option value="en">EN</option>
+            <option value="ru">RU</option>
+            <option value="uk">UA</option>
+          </select>
+        </label>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero" aria-labelledby="pageTitle">
+        <p class="eyebrow" data-i18n="eyebrow">BOOK INVENTORY</p>
+        <h1 id="pageTitle" data-i18n="title">Know exactly where every book lives.</h1>
+        <p data-i18n="subtitle">
+          Scan an ISBN, let Shelfscan find the details, and keep moving. No account required.
+        </p>
+      </section>
+
+      <section class="workspace" aria-label="Inventory workspace">
+        <article class="scanner-card panel">
+          <div class="section-heading">
+            <div>
+              <span class="step-number">01</span>
+              <h2 data-i18n="locationHeading">Choose a location</h2>
+            </div>
+            <span class="location-pill" id="activeLocationPill" hidden></span>
+          </div>
+
+          <label class="field-label" for="locationInput" data-i18n="locationLabel">Box, shelf, or cabinet</label>
+          <div class="location-row">
+            <input
+              id="locationInput"
+              type="text"
+              maxlength="40"
+              autocomplete="off"
+              data-i18n-placeholder="locationPlaceholder"
+              placeholder="e.g. BOX-001"
+            />
+            <button class="button button-dark" id="setLocationButton" type="button" data-i18n="setLocation">
+              Set location
+            </button>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="section-heading scan-heading">
+            <div>
+              <span class="step-number">02</span>
+              <h2 data-i18n="scanHeading">Scan a book</h2>
+            </div>
+          </div>
+
+          <div class="scanner-stage" id="scannerStage">
+            <div id="reader" aria-label="Barcode camera preview"></div>
+            <div class="scanner-placeholder" id="scannerPlaceholder">
+              <div class="barcode-art" aria-hidden="true">
+                <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+              </div>
+              <p data-i18n="cameraPrompt">Camera is ready when you are</p>
+              <small data-i18n="cameraHint">Point the camera at the ISBN barcode on the back cover.</small>
+            </div>
+            <div class="scan-line" aria-hidden="true"></div>
+          </div>
+
+          <button class="button button-coral button-wide" id="scanButton" type="button" disabled>
+            <span class="camera-icon" aria-hidden="true"></span>
+            <span data-i18n="startCamera">Start camera</span>
+          </button>
+
+          <div class="or-row"><span data-i18n="or">or enter manually</span></div>
+
+          <form class="manual-row" id="manualForm">
+            <label class="sr-only" for="isbnInput" data-i18n="isbnLabel">ISBN</label>
+            <input
+              id="isbnInput"
+              type="text"
+              inputmode="numeric"
+              autocomplete="off"
+              placeholder="978-0-00-000000-0"
+              aria-describedby="isbnHelp"
+            />
+            <button class="button button-outline" type="submit" data-i18n="addBook">Add book</button>
+          </form>
+          <p class="field-help" id="isbnHelp" data-i18n="isbnHelp">ISBN-10 or ISBN-13</p>
+
+          <div class="status-banner" id="statusBanner" role="status" aria-live="polite">
+            <span class="status-icon" aria-hidden="true">→</span>
+            <span id="statusText" data-i18n="statusChooseLocation">Set a location to begin scanning.</span>
+          </div>
+        </article>
+
+        <aside class="summary-column">
+          <article class="panel summary-card">
+            <div class="section-heading compact">
+              <div>
+                <span class="step-number">03</span>
+                <h2 data-i18n="summaryHeading">Inventory summary</h2>
+              </div>
+            </div>
+            <div class="stat-grid">
+              <div>
+                <strong id="bookCount">0</strong>
+                <span data-i18n="books">Books</span>
+              </div>
+              <div>
+                <strong id="locationCount">0</strong>
+                <span data-i18n="locations">Locations</span>
+              </div>
+            </div>
+            <p class="summary-note" data-i18n="localNote">
+              Your inventory stays in this browser until you clear its data.
+            </p>
+          </article>
+
+          <article class="panel export-card">
+            <p class="eyebrow" data-i18n="exportEyebrow">WHEN YOU'RE DONE</p>
+            <h2 data-i18n="exportHeading">Take your catalog anywhere.</h2>
+            <p data-i18n="exportCopy">Download a CSV file or paste a clean table straight into Google Sheets.</p>
+            <button class="button button-coral button-wide" id="copyButton" type="button" disabled>
+              <span class="copy-icon" aria-hidden="true"></span>
+              <span data-i18n="copySheets">Copy for Google Sheets</span>
+            </button>
+            <button class="button button-outline button-wide" id="csvButton" type="button" disabled>
+              <span class="download-icon" aria-hidden="true">↓</span>
+              <span data-i18n="downloadCsv">Download CSV</span>
+            </button>
+          </article>
+        </aside>
+      </section>
+
+      <section class="inventory-section" aria-labelledby="inventoryHeading">
+        <div class="inventory-heading-row">
+          <div>
+            <p class="eyebrow" data-i18n="collectionEyebrow">YOUR COLLECTION</p>
+            <h2 id="inventoryHeading" data-i18n="inventoryHeading">Scanned books</h2>
+          </div>
+          <button class="text-button danger-text" id="clearButton" type="button" hidden data-i18n="clearAll">Clear all</button>
+        </div>
+
+        <div class="inventory-list" id="inventoryList">
+          <div class="empty-state" id="emptyState">
+            <div class="empty-books" aria-hidden="true"><i></i><i></i><i></i></div>
+            <h3 data-i18n="emptyTitle">Your shelves are waiting.</h3>
+            <p data-i18n="emptyCopy">Set a location and scan your first ISBN to begin the inventory.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <span data-i18n="footerPrivacy">Private by design — inventory data is stored only on this device.</span>
+      <span>© <span id="year"></span> Shelfscan</span>
+    </footer>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <template id="bookRowTemplate">
+      <article class="book-row">
+        <div class="book-index"></div>
+        <div class="book-main">
+          <input class="book-title" type="text" aria-label="Book title" />
+          <input class="book-author" type="text" aria-label="Author" />
+        </div>
+        <div class="book-meta">
+          <span class="book-location"></span>
+          <span class="book-isbn"></span>
+        </div>
+        <div class="book-time"></div>
+        <button class="remove-button" type="button" aria-label="Remove book">×</button>
+      </article>
+    </template>
+  </body>
+</html>

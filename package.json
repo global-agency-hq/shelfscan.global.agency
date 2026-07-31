@@ -1,0 +1,18 @@
+{
+  "name": "shelfscan",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check": "node --check app.js"
+  },
+  "devDependencies": {
+    "vite": "8.2.0"
+  }
+}

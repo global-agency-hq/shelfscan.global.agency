@@ -1,0 +1,655 @@
+const STORAGE_KEY = "shelfscan.inventory.v1";
+const LANGUAGE_KEY = "shelfscan.language";
+const LOCATION_KEY = "shelfscan.location";
+
+const translations = {
+  en: {
+    savedLocally: "Saved locally",
+    languageLabel: "Language",
+    eyebrow: "BOOK INVENTORY",
+    title: "Know exactly where every book lives.",
+    subtitle: "Scan an ISBN, let Shelfscan find the details, and keep moving. No account required.",
+    locationHeading: "Choose a location",
+    locationLabel: "Box, shelf, or cabinet",
+    locationPlaceholder: "e.g. BOX-001",
+    setLocation: "Set location",
+    scanHeading: "Scan a book",
+    cameraPrompt: "Camera is ready when you are",
+    cameraHint: "Point the camera at the ISBN barcode on the back cover.",
+    startCamera: "Start camera",
+    stopCamera: "Stop camera",
+    or: "or enter manually",
+    isbnLabel: "ISBN",
+    addBook: "Add book",
+    isbnHelp: "ISBN-10 or ISBN-13",
+    statusChooseLocation: "Set a location to begin scanning.",
+    statusReady: "Ready to scan books into {location}.",
+    statusCameraStarting: "Requesting camera access…",
+    statusCameraActive: "Camera active. Hold the ISBN barcode inside the frame.",
+    statusCameraStopped: "Camera stopped. You can still enter an ISBN manually.",
+    statusLookingUp: "Looking up ISBN {isbn}…",
+    statusAdded: "Added “{title}” to {location}.",
+    statusDuplicate: "ISBN {isbn} is already in {location}.",
+    statusInvalid: "That does not look like a valid ISBN-10 or ISBN-13.",
+    statusCameraError: "Camera could not start. Check browser permissions or enter the ISBN manually.",
+    statusLibraryError: "The scanner library did not load. Check your connection or enter the ISBN manually.",
+    summaryHeading: "Inventory summary",
+    books: "Books",
+    locations: "Locations",
+    localNote: "Your inventory stays in this browser until you clear its data.",
+    exportEyebrow: "WHEN YOU'RE DONE",
+    exportHeading: "Take your catalog anywhere.",
+    exportCopy: "Download a CSV file or paste a clean table straight into Google Sheets.",
+    copySheets: "Copy for Google Sheets",
+    downloadCsv: "Download CSV",
+    collectionEyebrow: "YOUR COLLECTION",
+    inventoryHeading: "Scanned books",
+    clearAll: "Clear all",
+    emptyTitle: "Your shelves are waiting.",
+    emptyCopy: "Set a location and scan your first ISBN to begin the inventory.",
+    footerPrivacy: "Private by design — inventory data is stored only on this device.",
+    unknownTitle: "Title not found — tap to edit",
+    unknownAuthor: "Author not found — tap to edit",
+    lookingUpTitle: "Looking up title…",
+    lookingUpAuthor: "Searching authors…",
+    titleAria: "Book title",
+    authorAria: "Author",
+    removeAria: "Remove {title}",
+    copied: "Table copied — paste it into Google Sheets.",
+    copyFailed: "Could not access the clipboard. Try downloading CSV instead.",
+    csvReady: "CSV download started.",
+    confirmClear: "Remove all books from this browser? This cannot be undone.",
+    allCleared: "Inventory cleared.",
+    locationSet: "Location set to {location}.",
+    catalogHeader: "Location",
+    isbnHeader: "ISBN",
+    titleHeader: "Title",
+    authorsHeader: "Authors",
+    addedHeader: "Added",
+  },
+  ru: {
+    savedLocally: "Сохранено локально",
+    languageLabel: "Язык",
+    eyebrow: "ИНВЕНТАРИЗАЦИЯ КНИГ",
+    title: "Всегда знайте, где находится каждая книга.",
+    subtitle: "Сканируйте ISBN — Shelfscan найдёт название и автора. Регистрация не нужна.",
+    locationHeading: "Выберите место",
+    locationLabel: "Коробка, полка или шкаф",
+    locationPlaceholder: "например, BOX-001",
+    setLocation: "Выбрать",
+    scanHeading: "Сканируйте книгу",
+    cameraPrompt: "Камера готова к работе",
+    cameraHint: "Наведите камеру на ISBN-штрихкод на задней обложке.",
+    startCamera: "Включить камеру",
+    stopCamera: "Остановить камеру",
+    or: "или введите вручную",
+    isbnLabel: "ISBN",
+    addBook: "Добавить книгу",
+    isbnHelp: "ISBN-10 или ISBN-13",
+    statusChooseLocation: "Сначала укажите коробку, полку или шкаф.",
+    statusReady: "Можно сканировать книги в {location}.",
+    statusCameraStarting: "Запрашиваем доступ к камере…",
+    statusCameraActive: "Камера включена. Поместите ISBN-штрихкод в рамку.",
+    statusCameraStopped: "Камера остановлена. ISBN можно ввести вручную.",
+    statusLookingUp: "Ищем данные для ISBN {isbn}…",
+    statusAdded: "«{title}» добавлена в {location}.",
+    statusDuplicate: "ISBN {isbn} уже есть в {location}.",
+    statusInvalid: "Похоже, это некорректный ISBN-10 или ISBN-13.",
+    statusCameraError: "Не удалось включить камеру. Проверьте разрешения браузера или введите ISBN вручную.",
+    statusLibraryError: "Библиотека сканирования не загрузилась. Проверьте интернет или введите ISBN вручную.",
+    summaryHeading: "Сводка",
+    books: "Книг",
+    locations: "Мест",
+    localNote: "Каталог хранится в этом браузере, пока вы не очистите его данные.",
+    exportEyebrow: "ПОСЛЕ СКАНИРОВАНИЯ",
+    exportHeading: "Заберите каталог с собой.",
+    exportCopy: "Скачайте CSV или вставьте готовую таблицу прямо в Google Sheets.",
+    copySheets: "Копировать для Google Sheets",
+    downloadCsv: "Скачать CSV",
+    collectionEyebrow: "ВАША КОЛЛЕКЦИЯ",
+    inventoryHeading: "Отсканированные книги",
+    clearAll: "Очистить всё",
+    emptyTitle: "Ваши полки ждут.",
+    emptyCopy: "Выберите место и отсканируйте первый ISBN, чтобы начать инвентаризацию.",
+    footerPrivacy: "Конфиденциально — данные хранятся только на этом устройстве.",
+    unknownTitle: "Название не найдено — нажмите, чтобы изменить",
+    unknownAuthor: "Автор не найден — нажмите, чтобы изменить",
+    lookingUpTitle: "Ищем название…",
+    lookingUpAuthor: "Ищем авторов…",
+    titleAria: "Название книги",
+    authorAria: "Автор",
+    removeAria: "Удалить {title}",
+    copied: "Таблица скопирована — вставьте её в Google Sheets.",
+    copyFailed: "Нет доступа к буферу обмена. Попробуйте скачать CSV.",
+    csvReady: "Загрузка CSV началась.",
+    confirmClear: "Удалить все книги из этого браузера? Это действие нельзя отменить.",
+    allCleared: "Каталог очищен.",
+    locationSet: "Выбрано место: {location}.",
+    catalogHeader: "Место",
+    isbnHeader: "ISBN",
+    titleHeader: "Название",
+    authorsHeader: "Авторы",
+    addedHeader: "Добавлено",
+  },
+  uk: {
+    savedLocally: "Збережено локально",
+    languageLabel: "Мова",
+    eyebrow: "ІНВЕНТАРИЗАЦІЯ КНИГ",
+    title: "Завжди знайте, де знаходиться кожна книга.",
+    subtitle: "Скануйте ISBN — Shelfscan знайде назву та автора. Реєстрація не потрібна.",
+    locationHeading: "Оберіть місце",
+    locationLabel: "Коробка, полиця або шафа",
+    locationPlaceholder: "наприклад, BOX-001",
+    setLocation: "Обрати",
+    scanHeading: "Скануйте книгу",
+    cameraPrompt: "Камера готова до роботи",
+    cameraHint: "Наведіть камеру на ISBN-штрихкод на задній обкладинці.",
+    startCamera: "Увімкнути камеру",
+    stopCamera: "Зупинити камеру",
+    or: "або введіть вручну",
+    isbnLabel: "ISBN",
+    addBook: "Додати книгу",
+    isbnHelp: "ISBN-10 або ISBN-13",
+    statusChooseLocation: "Спочатку вкажіть коробку, полицю або шафу.",
+    statusReady: "Можна сканувати книги в {location}.",
+    statusCameraStarting: "Запитуємо доступ до камери…",
+    statusCameraActive: "Камера увімкнена. Помістіть ISBN-штрихкод у рамку.",
+    statusCameraStopped: "Камеру зупинено. ISBN можна ввести вручну.",
+    statusLookingUp: "Шукаємо дані для ISBN {isbn}…",
+    statusAdded: "«{title}» додано до {location}.",
+    statusDuplicate: "ISBN {isbn} уже є в {location}.",
+    statusInvalid: "Схоже, це некоректний ISBN-10 або ISBN-13.",
+    statusCameraError: "Не вдалося ввімкнути камеру. Перевірте дозволи браузера або введіть ISBN вручну.",
+    statusLibraryError: "Бібліотека сканування не завантажилась. Перевірте інтернет або введіть ISBN вручну.",
+    summaryHeading: "Підсумок",
+    books: "Книг",
+    locations: "Місць",
+    localNote: "Каталог зберігається в цьому браузері, доки ви не очистите його дані.",
+    exportEyebrow: "ПІСЛЯ СКАНУВАННЯ",
+    exportHeading: "Візьміть каталог із собою.",
+    exportCopy: "Завантажте CSV або вставте готову таблицю прямо в Google Sheets.",
+    copySheets: "Копіювати для Google Sheets",
+    downloadCsv: "Завантажити CSV",
+    collectionEyebrow: "ВАША КОЛЕКЦІЯ",
+    inventoryHeading: "Відскановані книги",
+    clearAll: "Очистити все",
+    emptyTitle: "Ваші полиці чекають.",
+    emptyCopy: "Оберіть місце та відскануйте перший ISBN, щоб почати інвентаризацію.",
+    footerPrivacy: "Конфіденційно — дані зберігаються лише на цьому пристрої.",
+    unknownTitle: "Назву не знайдено — натисніть, щоб змінити",
+    unknownAuthor: "Автора не знайдено — натисніть, щоб змінити",
+    lookingUpTitle: "Шукаємо назву…",
+    lookingUpAuthor: "Шукаємо авторів…",
+    titleAria: "Назва книги",
+    authorAria: "Автор",
+    removeAria: "Видалити {title}",
+    copied: "Таблицю скопійовано — вставте її в Google Sheets.",
+    copyFailed: "Немає доступу до буфера обміну. Спробуйте завантажити CSV.",
+    csvReady: "Завантаження CSV розпочато.",
+    confirmClear: "Видалити всі книги з цього браузера? Цю дію не можна скасувати.",
+    allCleared: "Каталог очищено.",
+    locationSet: "Обрано місце: {location}.",
+    catalogHeader: "Місце",
+    isbnHeader: "ISBN",
+    titleHeader: "Назва",
+    authorsHeader: "Автори",
+    addedHeader: "Додано",
+  },
+};
+
+const elements = {
+  languageSelect: document.querySelector("#languageSelect"),
+  locationInput: document.querySelector("#locationInput"),
+  setLocationButton: document.querySelector("#setLocationButton"),
+  activeLocationPill: document.querySelector("#activeLocationPill"),
+  scanButton: document.querySelector("#scanButton"),
+  scannerStage: document.querySelector("#scannerStage"),
+  manualForm: document.querySelector("#manualForm"),
+  isbnInput: document.querySelector("#isbnInput"),
+  statusBanner: document.querySelector("#statusBanner"),
+  statusText: document.querySelector("#statusText"),
+  bookCount: document.querySelector("#bookCount"),
+  locationCount: document.querySelector("#locationCount"),
+  copyButton: document.querySelector("#copyButton"),
+  csvButton: document.querySelector("#csvButton"),
+  clearButton: document.querySelector("#clearButton"),
+  inventoryList: document.querySelector("#inventoryList"),
+  emptyState: document.querySelector("#emptyState"),
+  rowTemplate: document.querySelector("#bookRowTemplate"),
+  toast: document.querySelector("#toast"),
+};
+
+let books = loadBooks();
+let activeLocation = localStorage.getItem(LOCATION_KEY) || "";
+let language = getInitialLanguage();
+let scanner = null;
+let scanning = false;
+let scanLock = false;
+let toastTimer = null;
+
+function getInitialLanguage() {
+  const saved = localStorage.getItem(LANGUAGE_KEY);
+  if (translations[saved]) return saved;
+  const browserLanguage = navigator.language.toLowerCase();
+  if (browserLanguage.startsWith("ru")) return "ru";
+  if (browserLanguage.startsWith("uk")) return "uk";
+  return "en";
+}
+
+function loadBooks() {
+  try {
+    const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    return Array.isArray(data) ? data.filter((item) => item && item.isbn && item.location) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveBooks() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(books));
+}
+
+function t(key, values = {}) {
+  let text = translations[language][key] ?? translations.en[key] ?? key;
+  for (const [name, value] of Object.entries(values)) {
+    text = text.replaceAll(`{${name}}`, value);
+  }
+  return text;
+}
+
+function applyLanguage() {
+  document.documentElement.lang = language === "uk" ? "uk" : language;
+  elements.languageSelect.value = language;
+  document.querySelectorAll("[data-i18n]").forEach((node) => {
+    node.textContent = t(node.dataset.i18n);
+  });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach((node) => {
+    node.placeholder = t(node.dataset.i18nPlaceholder);
+  });
+  renderBooks();
+  updateScannerButton();
+  if (activeLocation) {
+    setStatus(scanning ? "statusCameraActive" : "statusReady", "neutral", { location: activeLocation });
+  } else {
+    setStatus("statusChooseLocation");
+  }
+}
+
+function setStatus(key, type = "neutral", values = {}) {
+  elements.statusText.textContent = t(key, values);
+  elements.statusBanner.classList.remove("success", "error", "loading");
+  if (type !== "neutral") elements.statusBanner.classList.add(type);
+  const icons = { neutral: "→", success: "✓", error: "!", loading: "•••" };
+  elements.statusBanner.querySelector(".status-icon").textContent = icons[type];
+}
+
+function showToast(message) {
+  window.clearTimeout(toastTimer);
+  elements.toast.textContent = message;
+  elements.toast.classList.add("show");
+  toastTimer = window.setTimeout(() => elements.toast.classList.remove("show"), 2800);
+}
+
+function setLocation() {
+  const value = elements.locationInput.value.trim().replace(/\s+/g, " ");
+  if (!value) {
+    elements.locationInput.focus();
+    return;
+  }
+  activeLocation = value;
+  localStorage.setItem(LOCATION_KEY, activeLocation);
+  elements.locationInput.value = "";
+  elements.activeLocationPill.textContent = activeLocation;
+  elements.activeLocationPill.hidden = false;
+  elements.scanButton.disabled = false;
+  setStatus("statusReady", "success", { location: activeLocation });
+  showToast(t("locationSet", { location: activeLocation }));
+}
+
+function normalizeIsbn(value) {
+  return String(value).toUpperCase().replace(/[^0-9X]/g, "");
+}
+
+function isValidIsbn(isbn) {
+  if (/^\d{13}$/.test(isbn)) {
+    if (!isbn.startsWith("978") && !isbn.startsWith("979")) return false;
+    const sum = isbn.slice(0, 12).split("").reduce((total, digit, index) => {
+      return total + Number(digit) * (index % 2 === 0 ? 1 : 3);
+    }, 0);
+    return (10 - (sum % 10)) % 10 === Number(isbn[12]);
+  }
+  if (/^\d{9}[\dX]$/.test(isbn)) {
+    const sum = isbn.split("").reduce((total, digit, index) => {
+      const value = digit === "X" ? 10 : Number(digit);
+      return total + value * (10 - index);
+    }, 0);
+    return sum % 11 === 0;
+  }
+  return false;
+}
+
+function makeId() {
+  return globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+async function fetchJson(url, timeout = 7000) {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeout);
+  try {
+    const response = await fetch(url, { signal: controller.signal });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return await response.json();
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+async function findBook(isbn) {
+  try {
+    const key = `ISBN:${isbn}`;
+    const data = await fetchJson(
+      `https://openlibrary.org/api/books?bibkeys=${encodeURIComponent(key)}&format=json&jscmd=data`,
+    );
+    if (data[key]) {
+      const book = data[key];
+      return {
+        title: book.title || "",
+        authors: Array.isArray(book.authors) ? book.authors.map((author) => author.name).filter(Boolean).join(", ") : "",
+      };
+    }
+  } catch (error) {
+    console.warn("Open Library lookup failed", error);
+  }
+
+  try {
+    const data = await fetchJson(
+      `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(`isbn:${isbn}`)}&maxResults=1`,
+    );
+    const info = data.items?.[0]?.volumeInfo;
+    if (info) {
+      return {
+        title: info.title || "",
+        authors: Array.isArray(info.authors) ? info.authors.join(", ") : "",
+      };
+    }
+  } catch (error) {
+    console.warn("Google Books lookup failed", error);
+  }
+
+  return { title: "", authors: "" };
+}
+
+async function processIsbn(rawValue) {
+  if (!activeLocation) {
+    setStatus("statusChooseLocation", "error");
+    elements.locationInput.focus();
+    return;
+  }
+  const isbn = normalizeIsbn(rawValue);
+  if (!isValidIsbn(isbn)) {
+    setStatus("statusInvalid", "error");
+    return;
+  }
+  if (books.some((book) => book.isbn === isbn && book.location.toLowerCase() === activeLocation.toLowerCase())) {
+    setStatus("statusDuplicate", "error", { isbn, location: activeLocation });
+    return;
+  }
+  if (scanLock) return;
+
+  scanLock = true;
+  if (scanning && scanner) {
+    try { scanner.pause(true); } catch { /* Scanner can already be paused. */ }
+  }
+  setStatus("statusLookingUp", "loading", { isbn });
+
+  const record = {
+    id: makeId(),
+    location: activeLocation,
+    isbn,
+    title: t("lookingUpTitle"),
+    authors: t("lookingUpAuthor"),
+    addedAt: new Date().toISOString(),
+    loading: true,
+  };
+  books.unshift(record);
+  saveBooks();
+  renderBooks();
+  elements.isbnInput.value = "";
+
+  const info = await findBook(isbn);
+  record.title = info.title || t("unknownTitle");
+  record.authors = info.authors || t("unknownAuthor");
+  record.loading = false;
+  saveBooks();
+  renderBooks();
+  setStatus("statusAdded", "success", { title: record.title, location: record.location });
+
+  window.setTimeout(() => {
+    scanLock = false;
+    if (scanning && scanner) {
+      try { scanner.resume(); } catch { /* Camera may have been stopped. */ }
+    }
+  }, 850);
+}
+
+async function startScanner() {
+  if (!activeLocation) return;
+  if (!window.Html5Qrcode || !window.Html5QrcodeSupportedFormats) {
+    setStatus("statusLibraryError", "error");
+    return;
+  }
+
+  setStatus("statusCameraStarting", "loading");
+  try {
+    const formats = window.Html5QrcodeSupportedFormats;
+    scanner = new window.Html5Qrcode("reader", {
+      formatsToSupport: [formats.EAN_13, formats.EAN_8, formats.UPC_A, formats.UPC_E],
+      verbose: false,
+    });
+    await scanner.start(
+      { facingMode: "environment" },
+      {
+        fps: 12,
+        qrbox: (width, height) => ({ width: Math.min(width * 0.82, 420), height: Math.min(height * 0.34, 150) }),
+        aspectRatio: 1.7778,
+        disableFlip: true,
+      },
+      (decodedText) => processIsbn(decodedText),
+      () => {},
+    );
+    scanning = true;
+    elements.scannerStage.classList.add("is-active");
+    updateScannerButton();
+    setStatus("statusCameraActive", "success");
+  } catch (error) {
+    console.warn("Camera start failed", error);
+    scanner = null;
+    scanning = false;
+    elements.scannerStage.classList.remove("is-active");
+    updateScannerButton();
+    setStatus("statusCameraError", "error");
+  }
+}
+
+async function stopScanner() {
+  if (!scanner) return;
+  try {
+    await scanner.stop();
+    scanner.clear();
+  } catch (error) {
+    console.warn("Camera stop failed", error);
+  }
+  scanner = null;
+  scanning = false;
+  scanLock = false;
+  elements.scannerStage.classList.remove("is-active");
+  updateScannerButton();
+  setStatus("statusCameraStopped");
+}
+
+function updateScannerButton() {
+  elements.scanButton.querySelector("[data-i18n]").textContent = t(scanning ? "stopCamera" : "startCamera");
+  elements.scanButton.classList.toggle("is-stopping", scanning);
+}
+
+function renderBooks() {
+  const hasBooks = books.length > 0;
+  elements.bookCount.textContent = String(books.length);
+  elements.locationCount.textContent = String(new Set(books.map((book) => book.location.toLowerCase())).size);
+  elements.copyButton.disabled = !hasBooks;
+  elements.csvButton.disabled = !hasBooks;
+  elements.clearButton.hidden = !hasBooks;
+
+  elements.inventoryList.replaceChildren();
+  if (!hasBooks) {
+    elements.inventoryList.append(elements.emptyState);
+    return;
+  }
+
+  books.forEach((book, index) => {
+    const row = elements.rowTemplate.content.firstElementChild.cloneNode(true);
+    row.dataset.id = book.id;
+    row.querySelector(".book-index").textContent = String(index + 1).padStart(2, "0");
+
+    const titleInput = row.querySelector(".book-title");
+    const authorInput = row.querySelector(".book-author");
+    titleInput.value = book.title;
+    authorInput.value = book.authors;
+    titleInput.disabled = Boolean(book.loading);
+    authorInput.disabled = Boolean(book.loading);
+    titleInput.setAttribute("aria-label", t("titleAria"));
+    authorInput.setAttribute("aria-label", t("authorAria"));
+
+    titleInput.addEventListener("change", () => updateBook(book.id, "title", titleInput.value));
+    authorInput.addEventListener("change", () => updateBook(book.id, "authors", authorInput.value));
+
+    row.querySelector(".book-location").textContent = book.location;
+    row.querySelector(".book-isbn").textContent = book.isbn;
+    row.querySelector(".book-time").textContent = formatDate(book.addedAt);
+
+    const removeButton = row.querySelector(".remove-button");
+    removeButton.setAttribute("aria-label", t("removeAria", { title: book.title }));
+    removeButton.addEventListener("click", () => removeBook(book.id));
+    elements.inventoryList.append(row);
+  });
+}
+
+function formatDate(value) {
+  const locales = { en: "en-GB", ru: "ru-RU", uk: "uk-UA" };
+  try {
+    return new Intl.DateTimeFormat(locales[language], {
+      day: "2-digit",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(new Date(value));
+  } catch {
+    return "";
+  }
+}
+
+function updateBook(id, field, value) {
+  const book = books.find((item) => item.id === id);
+  if (!book) return;
+  book[field] = value.trim() || (field === "title" ? t("unknownTitle") : t("unknownAuthor"));
+  saveBooks();
+  renderBooks();
+}
+
+function removeBook(id) {
+  books = books.filter((book) => book.id !== id);
+  saveBooks();
+  renderBooks();
+}
+
+function exportRows() {
+  const headers = [t("catalogHeader"), t("isbnHeader"), t("titleHeader"), t("authorsHeader"), t("addedHeader")];
+  const rows = books.map((book) => [
+    book.location,
+    book.isbn,
+    book.title,
+    book.authors,
+    new Date(book.addedAt).toISOString(),
+  ]);
+  return [headers, ...rows];
+}
+
+async function copyForSheets() {
+  const tsv = exportRows()
+    .map((row) => row.map((cell) => String(cell).replaceAll("\t", " ").replaceAll(/\r?\n/g, " ")).join("\t"))
+    .join("\n");
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(tsv);
+    } else {
+      const textarea = document.createElement("textarea");
+      textarea.value = tsv;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.append(textarea);
+      textarea.select();
+      const copied = document.execCommand("copy");
+      textarea.remove();
+      if (!copied) throw new Error("Copy command failed");
+    }
+    showToast(t("copied"));
+  } catch {
+    showToast(t("copyFailed"));
+  }
+}
+
+function csvCell(value) {
+  return `"${String(value).replaceAll('"', '""')}"`;
+}
+
+function downloadCsv() {
+  const csv = `\ufeff${exportRows().map((row) => row.map(csvCell).join(",")).join("\r\n")}`;
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `shelfscan-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  showToast(t("csvReady"));
+}
+
+elements.languageSelect.addEventListener("change", (event) => {
+  language = event.target.value;
+  localStorage.setItem(LANGUAGE_KEY, language);
+  applyLanguage();
+});
+
+elements.setLocationButton.addEventListener("click", setLocation);
+elements.locationInput.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") setLocation();
+});
+
+elements.scanButton.addEventListener("click", () => (scanning ? stopScanner() : startScanner()));
+elements.manualForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  processIsbn(elements.isbnInput.value);
+});
+elements.copyButton.addEventListener("click", copyForSheets);
+elements.csvButton.addEventListener("click", downloadCsv);
+elements.clearButton.addEventListener("click", () => {
+  if (!window.confirm(t("confirmClear"))) return;
+  books = [];
+  saveBooks();
+  renderBooks();
+  showToast(t("allCleared"));
+});
+
+window.addEventListener("pagehide", () => {
+  if (scanning && scanner) scanner.stop().catch(() => {});
+});
+
+document.querySelector("#year").textContent = String(new Date().getFullYear());
+if (activeLocation) {
+  elements.activeLocationPill.textContent = activeLocation;
+  elements.activeLocationPill.hidden = false;
+  elements.scanButton.disabled = false;
+}
+applyLanguage();
