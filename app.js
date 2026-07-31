@@ -1,3 +1,5 @@
+import Quagga from "@ericblade/quagga2";
+
 const STORAGE_KEY = "shelfscan.inventory.v1";
 const LANGUAGE_KEY = "shelfscan.language";
 const LOCATION_KEY = "shelfscan.location";
@@ -15,7 +17,7 @@ const translations = {
     setLocation: "Set location",
     scanHeading: "Scan a book",
     cameraPrompt: "Camera is ready when you are",
-    cameraHint: "Point the camera at the ISBN barcode on the back cover.",
+    cameraHint: "Keep the barcode horizontal and 20–30 cm from the camera.",
     startCamera: "Start camera",
     stopCamera: "Stop camera",
     or: "or enter manually",
@@ -25,7 +27,9 @@ const translations = {
     statusChooseLocation: "Set a location to begin scanning.",
     statusReady: "Ready to scan books into {location}.",
     statusCameraStarting: "Requesting camera access…",
-    statusCameraActive: "Camera active. Hold the ISBN barcode inside the frame.",
+    statusCameraActive: "Camera active. Hold the barcode horizontally, 20–30 cm away, inside the frame.",
+    scanCaptured: "ISBN read",
+    scanAdded: "Added: {title}",
     statusCameraStopped: "Camera stopped. You can still enter an ISBN manually.",
     statusLookingUp: "Looking up ISBN {isbn}…",
     statusAdded: "Added “{title}” to {location}.",
@@ -79,7 +83,7 @@ const translations = {
     setLocation: "Выбрать",
     scanHeading: "Сканируйте книгу",
     cameraPrompt: "Камера готова к работе",
-    cameraHint: "Наведите камеру на ISBN-штрихкод на задней обложке.",
+    cameraHint: "Держите штрихкод горизонтально на расстоянии 20–30 см от камеры.",
     startCamera: "Включить камеру",
     stopCamera: "Остановить камеру",
     or: "или введите вручную",
@@ -89,7 +93,9 @@ const translations = {
     statusChooseLocation: "Сначала укажите коробку, полку или шкаф.",
     statusReady: "Можно сканировать книги в {location}.",
     statusCameraStarting: "Запрашиваем доступ к камере…",
-    statusCameraActive: "Камера включена. Поместите ISBN-штрихкод в рамку.",
+    statusCameraActive: "Камера включена. Держите штрихкод горизонтально в рамке на расстоянии 20–30 см.",
+    scanCaptured: "ISBN считан",
+    scanAdded: "Добавлено: {title}",
     statusCameraStopped: "Камера остановлена. ISBN можно ввести вручную.",
     statusLookingUp: "Ищем данные для ISBN {isbn}…",
     statusAdded: "«{title}» добавлена в {location}.",
@@ -143,7 +149,7 @@ const translations = {
     setLocation: "Обрати",
     scanHeading: "Скануйте книгу",
     cameraPrompt: "Камера готова до роботи",
-    cameraHint: "Наведіть камеру на ISBN-штрихкод на задній обкладинці.",
+    cameraHint: "Тримайте штрихкод горизонтально на відстані 20–30 см від камери.",
     startCamera: "Увімкнути камеру",
     stopCamera: "Зупинити камеру",
     or: "або введіть вручну",
@@ -153,7 +159,9 @@ const translations = {
     statusChooseLocation: "Спочатку вкажіть коробку, полицю або шафу.",
     statusReady: "Можна сканувати книги в {location}.",
     statusCameraStarting: "Запитуємо доступ до камери…",
-    statusCameraActive: "Камера увімкнена. Помістіть ISBN-штрихкод у рамку.",
+    statusCameraActive: "Камера увімкнена. Тримайте штрихкод горизонтально в рамці на відстані 20–30 см.",
+    scanCaptured: "ISBN зчитано",
+    scanAdded: "Додано: {title}",
     statusCameraStopped: "Камеру зупинено. ISBN можна ввести вручну.",
     statusLookingUp: "Шукаємо дані для ISBN {isbn}…",
     statusAdded: "«{title}» додано до {location}.",
@@ -204,6 +212,8 @@ const elements = {
   activeLocationPill: document.querySelector("#activeLocationPill"),
   scanButton: document.querySelector("#scanButton"),
   scannerStage: document.querySelector("#scannerStage"),
+  scanFeedback: document.querySelector("#scanFeedback"),
+  scanFeedbackText: document.querySelector("#scanFeedbackText"),
   manualForm: document.querySelector("#manualForm"),
   isbnInput: document.querySelector("#isbnInput"),
   statusBanner: document.querySelector("#statusBanner"),
@@ -224,8 +234,12 @@ let activeLocation = localStorage.getItem(LOCATION_KEY) || "";
 let language = getInitialLanguage();
 let scanner = null;
 let scanning = false;
+let scannerStarting = false;
 let scanLock = false;
+let lastDetectedValue = "";
+let lastDetectedAt = 0;
 let toastTimer = null;
+let scanFeedbackTimer = null;
 
 function getInitialLanguage() {
   const saved = localStorage.getItem(LANGUAGE_KEY);
@@ -301,7 +315,7 @@ function setLocation() {
   elements.locationInput.value = "";
   elements.activeLocationPill.textContent = activeLocation;
   elements.activeLocationPill.hidden = false;
-  elements.scanButton.disabled = false;
+  updateScannerButton();
   setStatus("statusReady", "success", { location: activeLocation });
   showToast(t("locationSet", { location: activeLocation }));
 }
@@ -397,9 +411,8 @@ async function processIsbn(rawValue) {
   if (scanLock) return;
 
   scanLock = true;
-  if (scanning && scanner) {
-    try { scanner.pause(true); } catch { /* Scanner can already be paused. */ }
-  }
+  showScanFeedback(t("scanCaptured"));
+  if (navigator.vibrate) navigator.vibrate([70, 35, 70]);
   setStatus("statusLookingUp", "loading", { isbn });
 
   const record = {
@@ -423,65 +436,183 @@ async function processIsbn(rawValue) {
   saveBooks();
   renderBooks();
   setStatus("statusAdded", "success", { title: record.title, location: record.location });
+  showScanFeedback(t("scanAdded", { title: record.title }), 2400);
 
   window.setTimeout(() => {
     scanLock = false;
-    if (scanning && scanner) {
-      try { scanner.resume(); } catch { /* Camera may have been stopped. */ }
+  }, 1200);
+}
+
+function showScanFeedback(message, duration = 1500) {
+  window.clearTimeout(scanFeedbackTimer);
+  elements.scanFeedbackText.textContent = message;
+  elements.scanFeedback.classList.add("show");
+  elements.scannerStage.classList.add("scan-success");
+  scanFeedbackTimer = window.setTimeout(() => {
+    elements.scanFeedback.classList.remove("show");
+    elements.scannerStage.classList.remove("scan-success");
+  }, duration);
+}
+
+async function getPreferredBackCameraId() {
+  if (!navigator.mediaDevices?.getUserMedia) return null;
+
+  const permissionStream = await navigator.mediaDevices.getUserMedia({
+    audio: false,
+    video: {
+      facingMode: { ideal: "environment" },
+      width: { ideal: 1920 },
+      height: { ideal: 1080 },
+    },
+  });
+  permissionStream.getTracks().forEach((track) => track.stop());
+
+  const devices = await navigator.mediaDevices.enumerateDevices();
+  const cameras = devices.filter((device) => device.kind === "videoinput");
+  if (!cameras.length) return null;
+
+  const scoreCamera = (camera) => {
+    const label = camera.label.toLowerCase();
+    let score = 0;
+    if (/back|rear|environment|world/.test(label)) score += 50;
+    if (/front|user|facetime/.test(label)) score -= 100;
+    if (/ultra|0\.5/.test(label)) score -= 40;
+    if (/wide/.test(label)) score += 15;
+    return score;
+  };
+
+  return cameras.sort((left, right) => scoreCamera(right) - scoreCamera(left))[0]?.deviceId || null;
+}
+
+function handleBarcodeDetection(result) {
+  const code = normalizeIsbn(result?.codeResult?.code || "");
+  if (!code) return;
+
+  const now = Date.now();
+  if (code === lastDetectedValue && now - lastDetectedAt < 3500) return;
+  lastDetectedValue = code;
+  lastDetectedAt = now;
+  processIsbn(code);
+}
+
+function initializeQuagga(deviceId) {
+  const videoConstraints = {
+    facingMode: { ideal: "environment" },
+    width: { min: 1280, ideal: 1920 },
+    height: { min: 720, ideal: 1080 },
+    aspectRatio: { ideal: 16 / 9 },
+  };
+  if (deviceId) {
+    delete videoConstraints.facingMode;
+    videoConstraints.deviceId = { exact: deviceId };
+  }
+
+  return new Promise((resolve, reject) => {
+    Quagga.init(
+      {
+        inputStream: {
+          name: "Shelfscan camera",
+          type: "LiveStream",
+          target: document.querySelector("#reader"),
+          size: 1280,
+          constraints: videoConstraints,
+          area: { top: "12%", right: "3%", left: "3%", bottom: "12%" },
+          singleChannel: false,
+        },
+        frequency: 12,
+        locate: true,
+        locator: {
+          halfSample: false,
+          patchSize: "medium",
+        },
+        decoder: {
+          readers: ["ean_reader", "ean_8_reader", "upc_reader", "upc_e_reader"],
+          multiple: false,
+        },
+      },
+      (error) => (error ? reject(error) : resolve()),
+    );
+  });
+}
+
+async function optimizeCameraTrack() {
+  const track = Quagga.CameraAccess?.getActiveTrack?.();
+  if (!track?.getCapabilities || !track.applyConstraints) return;
+
+  try {
+    const capabilities = track.getCapabilities();
+    const advanced = {};
+    if (Array.isArray(capabilities.focusMode) && capabilities.focusMode.includes("continuous")) {
+      advanced.focusMode = "continuous";
     }
-  }, 850);
+    if (capabilities.zoom && Number.isFinite(capabilities.zoom.min) && Number.isFinite(capabilities.zoom.max)) {
+      advanced.zoom = Math.min(capabilities.zoom.max, Math.max(capabilities.zoom.min, 1.4));
+    }
+    if (Object.keys(advanced).length) {
+      await track.applyConstraints({ advanced: [advanced] });
+    }
+  } catch (error) {
+    console.info("Camera focus optimization is not supported on this device", error);
+  }
 }
 
 async function startScanner() {
-  if (!activeLocation) return;
-  if (!window.Html5Qrcode || !window.Html5QrcodeSupportedFormats) {
+  if (!activeLocation || scannerStarting || scanning) return;
+  if (!navigator.mediaDevices?.getUserMedia || !Quagga) {
     setStatus("statusLibraryError", "error");
     return;
   }
 
+  scannerStarting = true;
+  updateScannerButton();
   setStatus("statusCameraStarting", "loading");
   try {
-    const formats = window.Html5QrcodeSupportedFormats;
-    scanner = new window.Html5Qrcode("reader", {
-      formatsToSupport: [formats.EAN_13, formats.EAN_8, formats.UPC_A, formats.UPC_E],
-      verbose: false,
-    });
-    await scanner.start(
-      { facingMode: "environment" },
-      {
-        fps: 12,
-        qrbox: (width, height) => ({ width: Math.min(width * 0.82, 420), height: Math.min(height * 0.34, 150) }),
-        aspectRatio: 1.7778,
-        disableFlip: true,
-      },
-      (decodedText) => processIsbn(decodedText),
-      () => {},
-    );
+    const preferredCameraId = await getPreferredBackCameraId();
+    try {
+      await initializeQuagga(preferredCameraId);
+    } catch (cameraSelectionError) {
+      if (!preferredCameraId) throw cameraSelectionError;
+      try { Quagga.stop(); } catch { /* The first camera did not start. */ }
+      await Quagga.CameraAccess?.release?.();
+      document.querySelector("#reader").replaceChildren();
+      await initializeQuagga(null);
+    }
+    Quagga.offDetected(handleBarcodeDetection);
+    Quagga.onDetected(handleBarcodeDetection);
+    Quagga.start();
+    scanner = Quagga;
     scanning = true;
     elements.scannerStage.classList.add("is-active");
-    updateScannerButton();
+    await optimizeCameraTrack();
     setStatus("statusCameraActive", "success");
   } catch (error) {
     console.warn("Camera start failed", error);
+    try { Quagga.stop(); } catch { /* Nothing to stop. */ }
     scanner = null;
     scanning = false;
     elements.scannerStage.classList.remove("is-active");
-    updateScannerButton();
     setStatus("statusCameraError", "error");
+  } finally {
+    scannerStarting = false;
+    updateScannerButton();
   }
 }
 
 async function stopScanner() {
-  if (!scanner) return;
+  if (!scanner && !scanning) return;
   try {
-    await scanner.stop();
-    scanner.clear();
+    Quagga.offDetected(handleBarcodeDetection);
+    Quagga.stop();
+    await Quagga.CameraAccess?.release?.();
   } catch (error) {
     console.warn("Camera stop failed", error);
   }
+  document.querySelector("#reader").replaceChildren();
   scanner = null;
   scanning = false;
   scanLock = false;
+  lastDetectedValue = "";
+  lastDetectedAt = 0;
   elements.scannerStage.classList.remove("is-active");
   updateScannerButton();
   setStatus("statusCameraStopped");
@@ -490,6 +621,7 @@ async function stopScanner() {
 function updateScannerButton() {
   elements.scanButton.querySelector("[data-i18n]").textContent = t(scanning ? "stopCamera" : "startCamera");
   elements.scanButton.classList.toggle("is-stopping", scanning);
+  elements.scanButton.disabled = !activeLocation || scannerStarting;
 }
 
 function renderBooks() {
@@ -643,13 +775,17 @@ elements.clearButton.addEventListener("click", () => {
 });
 
 window.addEventListener("pagehide", () => {
-  if (scanning && scanner) scanner.stop().catch(() => {});
+  if (scanning && scanner) {
+    try {
+      Quagga.offDetected(handleBarcodeDetection);
+      Quagga.stop();
+    } catch { /* The camera is already closed. */ }
+  }
 });
 
 document.querySelector("#year").textContent = String(new Date().getFullYear());
 if (activeLocation) {
   elements.activeLocationPill.textContent = activeLocation;
   elements.activeLocationPill.hidden = false;
-  elements.scanButton.disabled = false;
 }
 applyLanguage();
