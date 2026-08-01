@@ -32,6 +32,11 @@ const translations = {
     statusCameraActive: "Camera active. Hold the barcode horizontally, 20–30 cm away, inside the frame.",
     scanCaptured: "ISBN read",
     scanAdded: "Added: {title}",
+    recentSearching: "ISBN READ — FINDING THE BOOK",
+    recentAdded: "BOOK ADDED",
+    recentDuplicate: "ALREADY IN THIS LOCATION",
+    recentLocation: "Location: {location}",
+    recentTotal: "Total in inventory: {count}",
     statusCameraStopped: "Camera stopped. You can still enter an ISBN manually.",
     statusLookingUp: "Looking up ISBN {isbn}…",
     statusAdded: "Added “{title}” to {location}.",
@@ -98,6 +103,11 @@ const translations = {
     statusCameraActive: "Камера включена. Держите штрихкод горизонтально в рамке на расстоянии 20–30 см.",
     scanCaptured: "ISBN считан",
     scanAdded: "Добавлено: {title}",
+    recentSearching: "ISBN СЧИТАН — ИЩЕМ КНИГУ",
+    recentAdded: "КНИГА ДОБАВЛЕНА",
+    recentDuplicate: "УЖЕ ЕСТЬ В ЭТОМ МЕСТЕ",
+    recentLocation: "Место: {location}",
+    recentTotal: "Всего в каталоге: {count}",
     statusCameraStopped: "Камера остановлена. ISBN можно ввести вручную.",
     statusLookingUp: "Ищем данные для ISBN {isbn}…",
     statusAdded: "«{title}» добавлена в {location}.",
@@ -164,6 +174,11 @@ const translations = {
     statusCameraActive: "Камера увімкнена. Тримайте штрихкод горизонтально в рамці на відстані 20–30 см.",
     scanCaptured: "ISBN зчитано",
     scanAdded: "Додано: {title}",
+    recentSearching: "ISBN ЗЧИТАНО — ШУКАЄМО КНИГУ",
+    recentAdded: "КНИГУ ДОДАНО",
+    recentDuplicate: "ВЖЕ Є В ЦЬОМУ МІСЦІ",
+    recentLocation: "Місце: {location}",
+    recentTotal: "Усього в каталозі: {count}",
     statusCameraStopped: "Камеру зупинено. ISBN можна ввести вручну.",
     statusLookingUp: "Шукаємо дані для ISBN {isbn}…",
     statusAdded: "«{title}» додано до {location}.",
@@ -216,6 +231,12 @@ const elements = {
   scannerStage: document.querySelector("#scannerStage"),
   scanFeedback: document.querySelector("#scanFeedback"),
   scanFeedbackText: document.querySelector("#scanFeedbackText"),
+  recentScanCard: document.querySelector("#recentScanCard"),
+  recentScanIcon: document.querySelector("#recentScanIcon"),
+  recentScanLabel: document.querySelector("#recentScanLabel"),
+  recentScanTitle: document.querySelector("#recentScanTitle"),
+  recentScanMeta: document.querySelector("#recentScanMeta"),
+  recentScanCount: document.querySelector("#recentScanCount"),
   manualForm: document.querySelector("#manualForm"),
   isbnInput: document.querySelector("#isbnInput"),
   statusBanner: document.querySelector("#statusBanner"),
@@ -243,6 +264,8 @@ let lastDetectedValue = "";
 let lastDetectedAt = 0;
 let toastTimer = null;
 let scanFeedbackTimer = null;
+let recentScanTimer = null;
+let recentScanState = null;
 let regionalCatalogPromise = null;
 
 function getInitialLanguage() {
@@ -294,6 +317,7 @@ function applyLanguage() {
     node.placeholder = t(node.dataset.i18nPlaceholder);
   });
   renderBooks();
+  renderRecentScan();
   updateScannerButton();
   if (activeLocation) {
     setStatus(scanning ? "statusCameraActive" : "statusReady", "neutral", { location: activeLocation });
@@ -527,14 +551,27 @@ async function processIsbn(rawValue) {
     setStatus("statusInvalid", "error");
     return;
   }
-  if (books.some((book) => book.isbn === isbn && book.location.toLowerCase() === activeLocation.toLowerCase())) {
+  const duplicate = books.find(
+    (book) => book.isbn === isbn && book.location.toLowerCase() === activeLocation.toLowerCase(),
+  );
+  if (duplicate) {
     setStatus("statusDuplicate", "error", { isbn, location: activeLocation });
+    showRecentScan({
+      type: "duplicate",
+      title: duplicate.title || isbn,
+      meta: duplicate.authors || t("recentLocation", { location: activeLocation }),
+    }, true);
     return;
   }
   if (scanLock) return;
 
   scanLock = true;
   showScanFeedback(t("scanCaptured"));
+  showRecentScan({
+    type: "searching",
+    title: `ISBN ${isbn}`,
+    meta: t("recentLocation", { location: activeLocation }),
+  });
   if (navigator.vibrate) navigator.vibrate([70, 35, 70]);
   setStatus("statusLookingUp", "loading", { isbn });
 
@@ -560,11 +597,49 @@ async function processIsbn(rawValue) {
   saveBooks();
   renderBooks();
   setStatus("statusAdded", "success", { title: record.title, location: record.location });
-  showScanFeedback(t("scanAdded", { title: record.title }), 2400);
+  showScanFeedback(t("scanAdded", { title: record.title }), 3200);
+  showRecentScan({
+    type: "added",
+    title: record.title,
+    meta: record.authors,
+  }, true);
 
   window.setTimeout(() => {
     scanLock = false;
   }, 1200);
+}
+
+function renderRecentScan() {
+  if (!recentScanState) return;
+  const labels = {
+    searching: "recentSearching",
+    added: "recentAdded",
+    duplicate: "recentDuplicate",
+  };
+  const icons = { searching: "…", added: "✓", duplicate: "!" };
+  elements.recentScanCard.hidden = false;
+  elements.recentScanCard.dataset.state = recentScanState.type;
+  elements.recentScanIcon.textContent = icons[recentScanState.type] || "✓";
+  elements.recentScanLabel.textContent = t(labels[recentScanState.type] || "recentAdded");
+  elements.recentScanTitle.textContent = recentScanState.title;
+  elements.recentScanMeta.textContent = recentScanState.meta;
+  elements.recentScanCount.textContent = t("recentTotal", { count: books.length });
+}
+
+function showRecentScan(state, floatOnMobile = false) {
+  window.clearTimeout(recentScanTimer);
+  recentScanState = state;
+  renderRecentScan();
+  elements.recentScanCard.classList.remove("is-new", "is-floating");
+  window.requestAnimationFrame(() => {
+    elements.recentScanCard.classList.add("is-new");
+    if (floatOnMobile) elements.recentScanCard.classList.add("is-floating");
+  });
+  if (floatOnMobile) {
+    recentScanTimer = window.setTimeout(() => {
+      elements.recentScanCard.classList.remove("is-floating");
+    }, 5200);
+  }
 }
 
 function showScanFeedback(message, duration = 1500) {

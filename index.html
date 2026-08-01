@@ -115,6 +115,19 @@
             <div class="scan-line" aria-hidden="true"></div>
           </div>
 
+          <div class="recent-scan-card" id="recentScanCard" role="status" aria-live="assertive" aria-atomic="true" hidden>
+            <span class="recent-scan-icon" id="recentScanIcon" aria-hidden="true">✓</span>
+            <span class="recent-scan-copy">
+              <span class="recent-scan-label" id="recentScanLabel"></span>
+              <strong id="recentScanTitle"></strong>
+              <span class="recent-scan-details">
+                <span id="recentScanMeta"></span>
+                <span class="recent-scan-divider" aria-hidden="true">·</span>
+                <span id="recentScanCount"></span>
+              </span>
+            </span>
+          </div>
+
           <button class="button button-coral button-wide" id="scanButton" type="button" disabled>
             <span class="camera-icon" aria-hidden="true"></span>
             <span data-i18n="startCamera">Start camera</span>
