@@ -1,8 +1,10 @@
 import Quagga from "@ericblade/quagga2";
 
 const STORAGE_KEY = "shelfscan.inventory.v1";
+const METADATA_CACHE_KEY = "shelfscan.metadata.v1";
 const LANGUAGE_KEY = "shelfscan.language";
 const LOCATION_KEY = "shelfscan.location";
+const REGIONAL_CATALOG_URL = new URL("./regional-books.json", document.baseURI);
 
 const translations = {
   en: {
@@ -230,6 +232,7 @@ const elements = {
 };
 
 let books = loadBooks();
+let metadataCache = loadMetadataCache();
 let activeLocation = localStorage.getItem(LOCATION_KEY) || "";
 let language = getInitialLanguage();
 let scanner = null;
@@ -240,6 +243,7 @@ let lastDetectedValue = "";
 let lastDetectedAt = 0;
 let toastTimer = null;
 let scanFeedbackTimer = null;
+let regionalCatalogPromise = null;
 
 function getInitialLanguage() {
   const saved = localStorage.getItem(LANGUAGE_KEY);
@@ -256,6 +260,15 @@ function loadBooks() {
     return Array.isArray(data) ? data.filter((item) => item && item.isbn && item.location) : [];
   } catch {
     return [];
+  }
+}
+
+function loadMetadataCache() {
+  try {
+    const data = JSON.parse(localStorage.getItem(METADATA_CACHE_KEY) || "{}");
+    return data && typeof data === "object" && !Array.isArray(data) ? data : {};
+  } catch {
+    return {};
   }
 }
 
@@ -324,6 +337,29 @@ function normalizeIsbn(value) {
   return String(value).toUpperCase().replace(/[^0-9X]/g, "");
 }
 
+function isbn13To10(isbn) {
+  if (!/^978\d{10}$/.test(isbn)) return "";
+  const body = isbn.slice(3, 12);
+  const sum = body.split("").reduce((total, digit, index) => total + Number(digit) * (10 - index), 0);
+  const checkValue = (11 - (sum % 11)) % 11;
+  return `${body}${checkValue === 10 ? "X" : checkValue}`;
+}
+
+function isbn10To13(isbn) {
+  if (!/^\d{9}[\dX]$/.test(isbn)) return "";
+  const body = `978${isbn.slice(0, 9)}`;
+  const sum = body.split("").reduce((total, digit, index) => {
+    return total + Number(digit) * (index % 2 === 0 ? 1 : 3);
+  }, 0);
+  return `${body}${(10 - (sum % 10)) % 10}`;
+}
+
+function equivalentIsbns(isbn) {
+  const normalized = normalizeIsbn(isbn);
+  const equivalent = normalized.length === 13 ? isbn13To10(normalized) : isbn10To13(normalized);
+  return [...new Set([normalized, equivalent].filter(Boolean))];
+}
+
 function isValidIsbn(isbn) {
   if (/^\d{13}$/.test(isbn)) {
     if (!isbn.startsWith("978") && !isbn.startsWith("979")) return false;
@@ -351,44 +387,131 @@ async function fetchJson(url, timeout = 7000) {
   const timer = window.setTimeout(() => controller.abort(), timeout);
   try {
     const response = await fetch(url, { signal: controller.signal });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    if (!response.ok) {
+      const error = new Error(`HTTP ${response.status}`);
+      error.status = response.status;
+      throw error;
+    }
     return await response.json();
   } finally {
     window.clearTimeout(timer);
   }
 }
 
-async function findBook(isbn) {
+function cleanMetadata(metadata) {
+  return {
+    title: typeof metadata?.title === "string" ? metadata.title.trim() : "",
+    authors: typeof metadata?.authors === "string" ? metadata.authors.trim() : "",
+  };
+}
+
+function isPlaceholderMetadata(metadata) {
+  const placeholderTitles = Object.values(translations).flatMap((copy) => [copy.unknownTitle, copy.lookingUpTitle]);
+  const placeholderAuthors = Object.values(translations).flatMap((copy) => [copy.unknownAuthor, copy.lookingUpAuthor]);
+  return placeholderTitles.includes(metadata.title) || placeholderAuthors.includes(metadata.authors);
+}
+
+function rememberMetadata(isbn, metadata) {
+  const clean = cleanMetadata(metadata);
+  if (!clean.title || !clean.authors || isPlaceholderMetadata(clean)) return;
+  const keys = equivalentIsbns(isbn);
+  keys.forEach((key) => {
+    metadataCache[key] = clean;
+  });
+  localStorage.setItem(METADATA_CACHE_KEY, JSON.stringify(metadataCache));
+}
+
+function findCachedMetadata(isbn) {
+  for (const candidate of equivalentIsbns(isbn)) {
+    const cached = cleanMetadata(metadataCache[candidate]);
+    if (cached.title || cached.authors) return cached;
+  }
+  return null;
+}
+
+async function loadRegionalCatalog() {
+  if (!regionalCatalogPromise) {
+    regionalCatalogPromise = fetchJson(REGIONAL_CATALOG_URL, 4000).catch((error) => {
+      regionalCatalogPromise = null;
+      throw error;
+    });
+  }
+  return regionalCatalogPromise;
+}
+
+async function findInRegionalCatalog(isbn) {
   try {
-    const key = `ISBN:${isbn}`;
+    const catalog = await loadRegionalCatalog();
+    for (const candidate of equivalentIsbns(isbn)) {
+      const metadata = cleanMetadata(catalog[candidate]);
+      if (metadata.title || metadata.authors) return metadata;
+    }
+  } catch (error) {
+    console.warn("Regional catalog lookup failed", error);
+  }
+  return null;
+}
+
+async function findInOpenLibrary(isbn) {
+  try {
+    const keys = equivalentIsbns(isbn).map((candidate) => `ISBN:${candidate}`);
     const data = await fetchJson(
-      `https://openlibrary.org/api/books?bibkeys=${encodeURIComponent(key)}&format=json&jscmd=data`,
+      `https://openlibrary.org/api/books?bibkeys=${encodeURIComponent(keys.join(","))}&format=json&jscmd=data`,
     );
-    if (data[key]) {
+    for (const key of keys) {
+      if (!data[key]) continue;
       const book = data[key];
-      return {
+      return cleanMetadata({
         title: book.title || "",
         authors: Array.isArray(book.authors) ? book.authors.map((author) => author.name).filter(Boolean).join(", ") : "",
-      };
+      });
     }
   } catch (error) {
     console.warn("Open Library lookup failed", error);
   }
+  return null;
+}
 
-  try {
-    const data = await fetchJson(
-      `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(`isbn:${isbn}`)}&maxResults=1`,
-    );
-    const info = data.items?.[0]?.volumeInfo;
-    if (info) {
-      return {
+function googleVolumeMatches(info, isbnCandidates) {
+  const identifiers = Array.isArray(info?.industryIdentifiers)
+    ? info.industryIdentifiers.map((identifier) => normalizeIsbn(identifier.identifier)).filter(Boolean)
+    : [];
+  return identifiers.some((identifier) => isbnCandidates.includes(identifier));
+}
+
+async function findInGoogleBooks(isbn) {
+  const candidates = equivalentIsbns(isbn);
+  for (const candidate of candidates) {
+    try {
+      const data = await fetchJson(
+        `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(`isbn:${candidate}`)}&maxResults=5`,
+      );
+      const info = data.items?.map((item) => item.volumeInfo).find((item) => googleVolumeMatches(item, candidates));
+      if (!info) continue;
+      return cleanMetadata({
         title: info.title || "",
         authors: Array.isArray(info.authors) ? info.authors.join(", ") : "",
-      };
+      });
+    } catch (error) {
+      console.warn("Google Books lookup failed", error);
+      if (error.status === 403 || error.status === 429) break;
     }
-  } catch (error) {
-    console.warn("Google Books lookup failed", error);
   }
+  return null;
+}
+
+async function findBook(isbn) {
+  const cached = findCachedMetadata(isbn);
+  if (cached) return cached;
+
+  const regional = await findInRegionalCatalog(isbn);
+  if (regional) return regional;
+
+  const openLibrary = await findInOpenLibrary(isbn);
+  if (openLibrary) return openLibrary;
+
+  const googleBooks = await findInGoogleBooks(isbn);
+  if (googleBooks) return googleBooks;
 
   return { title: "", authors: "" };
 }
@@ -433,6 +556,7 @@ async function processIsbn(rawValue) {
   record.title = info.title || t("unknownTitle");
   record.authors = info.authors || t("unknownAuthor");
   record.loading = false;
+  rememberMetadata(isbn, record);
   saveBooks();
   renderBooks();
   setStatus("statusAdded", "success", { title: record.title, location: record.location });
@@ -684,6 +808,7 @@ function updateBook(id, field, value) {
   const book = books.find((item) => item.id === id);
   if (!book) return;
   book[field] = value.trim() || (field === "title" ? t("unknownTitle") : t("unknownAuthor"));
+  rememberMetadata(book.isbn, book);
   saveBooks();
   renderBooks();
 }
