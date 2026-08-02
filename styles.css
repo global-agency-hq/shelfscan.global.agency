@@ -346,6 +346,39 @@ input::placeholder { color: #a3a49e; }
 .or-row::before, .or-row::after { content: ""; height: 1px; background: var(--line); flex: 1; }
 .field-help { margin: 7px 0 0; color: #999a94; font-family: "DM Mono", monospace; font-size: 10px; }
 
+.no-isbn-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 13px;
+  border: 1px dashed #c9c5bb;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  padding: 10px 12px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.no-isbn-toggle:hover, .no-isbn-toggle.is-open { border-color: #99968d; background: #f4f1ea; color: var(--ink); }
+.no-isbn-toggle > span:first-child { font-size: 15px; line-height: 1; transition: transform 180ms; }
+.no-isbn-toggle.is-open > span:first-child { transform: rotate(45deg); }
+.manual-book-form {
+  display: grid;
+  gap: 12px;
+  margin-top: 10px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: #f7f4ed;
+  padding: 14px;
+}
+.manual-book-form[hidden] { display: none; }
+.manual-book-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.manual-book-fields label { min-width: 0; color: var(--muted); font-size: 10px; font-weight: 700; }
+.manual-book-fields input { margin-top: 6px; background: white; }
+
 .status-banner {
   display: flex;
   gap: 10px;
@@ -444,6 +477,7 @@ footer { max-width: 1180px; margin: 0 auto; padding: 24px; border-top: 1px solid
   }
   .location-row, .manual-row { flex-direction: column; }
   .location-row .button, .manual-row .button { width: 100%; }
+  .manual-book-fields { grid-template-columns: 1fr; }
   .summary-column { grid-template-columns: 1fr; }
   .inventory-section { margin-top: 48px; }
   .book-row { grid-template-columns: 24px minmax(0, 1fr) 28px; gap: 8px; padding: 14px 12px; }

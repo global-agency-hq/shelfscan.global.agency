@@ -26,6 +26,13 @@ const translations = {
     isbnLabel: "ISBN",
     addBook: "Add book",
     isbnHelp: "ISBN-10 or ISBN-13",
+    noIsbnButton: "Book without an ISBN",
+    manualTitleLabel: "Title",
+    manualTitlePlaceholder: "Book title",
+    manualAuthorLabel: "Author (optional)",
+    manualAuthorPlaceholder: "Author name",
+    addWithoutIsbn: "Add without ISBN",
+    noIsbnDisplay: "No ISBN",
     statusChooseLocation: "Set a location to begin scanning.",
     statusReady: "Ready to scan books into {location}.",
     statusCameraStarting: "Requesting camera access…",
@@ -97,6 +104,13 @@ const translations = {
     isbnLabel: "ISBN",
     addBook: "Добавить книгу",
     isbnHelp: "ISBN-10 или ISBN-13",
+    noIsbnButton: "Книга без ISBN",
+    manualTitleLabel: "Название",
+    manualTitlePlaceholder: "Название книги",
+    manualAuthorLabel: "Автор (необязательно)",
+    manualAuthorPlaceholder: "Имя автора",
+    addWithoutIsbn: "Добавить без ISBN",
+    noIsbnDisplay: "Без ISBN",
     statusChooseLocation: "Сначала укажите коробку, полку или шкаф.",
     statusReady: "Можно сканировать книги в {location}.",
     statusCameraStarting: "Запрашиваем доступ к камере…",
@@ -168,6 +182,13 @@ const translations = {
     isbnLabel: "ISBN",
     addBook: "Додати книгу",
     isbnHelp: "ISBN-10 або ISBN-13",
+    noIsbnButton: "Книга без ISBN",
+    manualTitleLabel: "Назва",
+    manualTitlePlaceholder: "Назва книги",
+    manualAuthorLabel: "Автор (необов’язково)",
+    manualAuthorPlaceholder: "Ім’я автора",
+    addWithoutIsbn: "Додати без ISBN",
+    noIsbnDisplay: "Без ISBN",
     statusChooseLocation: "Спочатку вкажіть коробку, полицю або шафу.",
     statusReady: "Можна сканувати книги в {location}.",
     statusCameraStarting: "Запитуємо доступ до камери…",
@@ -239,6 +260,10 @@ const elements = {
   recentScanCount: document.querySelector("#recentScanCount"),
   manualForm: document.querySelector("#manualForm"),
   isbnInput: document.querySelector("#isbnInput"),
+  noIsbnToggle: document.querySelector("#noIsbnToggle"),
+  manualBookForm: document.querySelector("#manualBookForm"),
+  manualTitleInput: document.querySelector("#manualTitleInput"),
+  manualAuthorInput: document.querySelector("#manualAuthorInput"),
   statusBanner: document.querySelector("#statusBanner"),
   statusText: document.querySelector("#statusText"),
   bookCount: document.querySelector("#bookCount"),
@@ -280,7 +305,9 @@ function getInitialLanguage() {
 function loadBooks() {
   try {
     const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    return Array.isArray(data) ? data.filter((item) => item && item.isbn && item.location) : [];
+    return Array.isArray(data)
+      ? data.filter((item) => item && item.location && (item.isbn || item.manual))
+      : [];
   } catch {
     return [];
   }
@@ -642,6 +669,51 @@ function showRecentScan(state, floatOnMobile = false) {
   }
 }
 
+function toggleManualBookForm(forceOpen) {
+  const shouldOpen = typeof forceOpen === "boolean" ? forceOpen : elements.manualBookForm.hidden;
+  elements.manualBookForm.hidden = !shouldOpen;
+  elements.noIsbnToggle.setAttribute("aria-expanded", String(shouldOpen));
+  elements.noIsbnToggle.classList.toggle("is-open", shouldOpen);
+  if (shouldOpen) elements.manualTitleInput.focus();
+}
+
+function addBookWithoutIsbn() {
+  if (!activeLocation) {
+    setStatus("statusChooseLocation", "error");
+    elements.locationInput.focus();
+    return;
+  }
+
+  const title = elements.manualTitleInput.value.trim().replace(/\s+/g, " ");
+  const authors = elements.manualAuthorInput.value.trim().replace(/\s+/g, " ");
+  if (!title) {
+    elements.manualTitleInput.focus();
+    return;
+  }
+
+  const record = {
+    id: makeId(),
+    location: activeLocation,
+    isbn: "",
+    title,
+    authors,
+    addedAt: new Date().toISOString(),
+    loading: false,
+    manual: true,
+  };
+  books.unshift(record);
+  saveBooks();
+  renderBooks();
+  setStatus("statusAdded", "success", { title: record.title, location: record.location });
+  showRecentScan({
+    type: "added",
+    title: record.title,
+    meta: record.authors || t("recentLocation", { location: record.location }),
+  }, true);
+  elements.manualBookForm.reset();
+  elements.manualTitleInput.focus();
+}
+
 function showScanFeedback(message, duration = 1500) {
   window.clearTimeout(scanFeedbackTimer);
   elements.scanFeedbackText.textContent = message;
@@ -855,7 +927,7 @@ function renderBooks() {
     authorInput.addEventListener("change", () => updateBook(book.id, "authors", authorInput.value));
 
     row.querySelector(".book-location").textContent = book.location;
-    row.querySelector(".book-isbn").textContent = book.isbn;
+    row.querySelector(".book-isbn").textContent = book.isbn || t("noIsbnDisplay");
     row.querySelector(".book-time").textContent = formatDate(book.addedAt);
 
     const removeButton = row.querySelector(".remove-button");
@@ -963,6 +1035,11 @@ elements.scanButton.addEventListener("click", () => (scanning ? stopScanner() : 
 elements.manualForm.addEventListener("submit", (event) => {
   event.preventDefault();
   processIsbn(elements.isbnInput.value);
+});
+elements.noIsbnToggle.addEventListener("click", () => toggleManualBookForm());
+elements.manualBookForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  addBookWithoutIsbn();
 });
 elements.copyButton.addEventListener("click", copyForSheets);
 elements.csvButton.addEventListener("click", downloadCsv);
